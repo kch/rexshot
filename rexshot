@@ -1,0 +1,84 @@
+#!/bin/bash
+# rexshot: screenshots of Rex windows, one window at a time, and the steps to
+# put one command in a window of its own for a clean shot. SKILL.md walks
+# through them and the ways each goes wrong.
+set -euo pipefail
+
+here=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+
+usage() {
+	cat <<'EOF'
+usage:
+  rexshot [list]                    Rex windows: id, title, bounds (window server)
+  rexshot capture ID|TITLE OUT.png  one window, no shadow (TITLE: a substring)
+  rexshot TITLE OUT.png             the same, the old form
+
+  rexshot new LABEL DIR             a tab with a bare bash and a "$ " prompt in DIR;
+                                    prints WINDOW BLOCK
+  rexshot show WINDOW               make the app show that tab (not just the server)
+  rexshot name BLOCK LABEL          the title bar label, instead of "bash /the/cwd"
+  rexshot tearoff BLOCK             move the tab the app shows into its own window
+  rexshot size W H                  size the front Rex window, in points
+  rexshot raise                     bring the front Rex window above the others
+  rexshot ax-list                   Rex windows as System Events sees them
+  rexshot run BLOCK COMMAND         clear the screen (Ctrl-L), then run COMMAND
+EOF
+}
+
+list() {
+	swift -e 'import CoreGraphics
+let l = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as! [[String: Any]]
+for w in l where (w["kCGWindowOwnerName"] as? String) == "Rex" {
+  let b = w["kCGWindowBounds"] as! [String: Any]
+  print("\(w["kCGWindowNumber"]!)\t\(w["kCGWindowName"] ?? "")\t\(b["X"]!),\(b["Y"]!) \(b["Width"]!)x\(b["Height"]!)")
+}'
+}
+
+capture() {
+	local id=$1
+	if ! [[ $id =~ ^[0-9]+$ ]]; then
+		id=$(list | awk -F'\t' -v t="$1" 'index($2, t) {print $1; exit}')
+		[ -n "$id" ] || { echo "rexshot: no Rex window matching: $1" >&2; exit 1; }
+	fi
+	screencapture -x -o -l "$id" "$2"
+}
+
+app() {
+	rex client ls --json | jq -r '[.clients[] | select(.info.kind == "app")][0].client_id'
+}
+
+session() {
+	rex window ls --json | jq -r .session_id
+}
+
+front() {
+	rex do "$here/lib/osa.lua" script="$here/lib/front.js" action="$1" ${2:+a=$2} ${3:+b=$3}
+	echo
+}
+
+case "${1:-list}" in
+list) list ;;
+capture) capture "$2" "$3" ;;
+new)
+	rex window new "$2" --cwd "$3" --shell=none --env "PS1=\$ " \
+		--env "PATH=${REXSHOT_PATH:-$PATH}" --json -- \
+		/opt/homebrew/bin/bash --norc --noprofile -i |
+		jq -r '"\(.window_id) \(.block_ids[0])"'
+	;;
+show) rex do -C "$(app)" session.select session_id="$(session)" window_id="$2" ;;
+name) rex block rename "$2" "$3" ;;
+tearoff) rex do "$here/lib/tearoff.lua" app="$(app)" session="$(session)" block="$2" ;;
+size) front size "$2" "$3" ;;
+raise) front raise ;;
+ax-list) front list ;;
+run)
+	rex send -b "$2" $'\x0c' >/dev/null
+	sleep 0.3
+	rex send -b "$2" "$3"$'\n' >/dev/null
+	;;
+-h | --help | help) usage ;;
+*)
+	[ $# -eq 2 ] || { usage >&2; exit 64; }
+	capture "$1" "$2"
+	;;
+esac
