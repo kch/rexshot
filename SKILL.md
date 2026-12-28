@@ -49,8 +49,9 @@ wrong at least once.
    shows. Check by capturing the main window and looking: the new tab must
    be the one in view, highlighted in the sidebar.
 
-3. **Name it.** `rexshot name BLOCK LABEL`. Without it the title bar reads
-   "bash /the/whole/working/directory".
+3. **Title.** `new` already titled the block LABEL; `rex window new` alone
+   names only the tab, and the title bar would read "bash /the/whole/cwd".
+   `rexshot name BLOCK LABEL` retitles one later.
 
 4. **Tear it off.** `rexshot tearoff BLOCK`. Check: `rexshot` lists a new
    window, and a capture of the main window says "LABEL is open in another

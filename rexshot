@@ -13,10 +13,10 @@ usage:
   rexshot capture ID|TITLE OUT.png  one window, no shadow (TITLE: a substring)
   rexshot TITLE OUT.png             the same, the old form
 
-  rexshot new LABEL DIR             a tab with a bare bash and a "$ " prompt in DIR;
-                                    prints WINDOW BLOCK
+  rexshot new LABEL DIR             a tab titled LABEL, with a bare bash and a "$ "
+                                    prompt in DIR; prints WINDOW BLOCK
   rexshot show WINDOW               make the app show that tab (not just the server)
-  rexshot name BLOCK LABEL          the title bar label, instead of "bash /the/cwd"
+  rexshot name BLOCK LABEL          retitle a block (new already titles its own)
   rexshot tearoff BLOCK             move the tab the app shows into its own window
   rexshot size W H                  size the front Rex window, in points
   rexshot raise                     bring the front Rex window above the others
@@ -69,10 +69,14 @@ case "${1:-list}" in
 list) list ;;
 capture) capture "$2" "$3" ;;
 new)
-	rex window new "$2" --cwd "$3" --shell=none --env "PS1=\$ " \
+	# rex window new names the tab; the title bar shows the block's label,
+	# which only a rename sets.
+	read -r window block < <(rex window new "$2" --cwd "$3" --shell=none --env "PS1=\$ " \
 		--env "PATH=${REXSHOT_PATH:-$PATH}" --json -- \
 		/opt/homebrew/bin/bash --norc --noprofile -i |
-		jq -r '"\(.window_id) \(.block_ids[0])"'
+		jq -r '"\(.window_id) \(.block_ids[0])"')
+	rex block rename "$block" "$2" >/dev/null
+	echo "$window $block"
 	;;
 show) rex do -C "$(app)" session.select session_id="$(session)" window_id="$2" ;;
 name) rex block rename "$2" "$3" ;;
