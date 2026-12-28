@@ -7,13 +7,18 @@ description: Screenshot a Rex window, one window only, or stage one command in a
 
     rexshot                         # list Rex windows: id, title, bounds
     rexshot capture 3346 out.png    # one window by id, no shadow
-    rexshot capture tags out.png    # or by a title substring
+    rexshot capture tags out.png    # or by a title substring, if only one matches
 
 Listing and capturing need no permission: the window list comes from
 CoreGraphics and the picture from `screencapture -l`. Capture one window,
 never the whole screen, and look at the picture before showing it to anyone.
 
 ## Setup, once
+
+Link the repo as a skill and the script onto the PATH:
+
+    ln -s ~/src/rexshot ~/.claude/skills/rexshot
+    ln -s ~/src/rexshot/rexshot ~/bin/rexshot
 
 Moving, sizing and raising windows goes through System Events, which only
 answers a process with Accessibility. Claude's shell doesn't have it, and
@@ -54,7 +59,9 @@ wrong at least once.
 5. **Size it.** `rexshot size W H`, in points (the capture is twice that on
    a Retina screen). It sizes the front window, which right after the tear-off
    is the new one. Check with `rexshot`: the new window has the size and the
-   main window kept its own. Rex won't go below 480 points high.
+   main window kept its own. Rex won't go below 480 points high. Checking
+   the front window's title first proves nothing: right after a tear-off the
+   main window carries the same title.
 
 6. **Raise it.** `rexshot raise`. Rex doesn't draw a covered window.
 
@@ -79,7 +86,8 @@ torn-off window sends the tab back into its session.
   app kept showing the old tab. Only a capture tells you what's in view.
 - **Telling windows apart by title.** A Rex window's title is the session's
   active tab and host ("tags - hidden-summit"), so after a tear-off two
-  windows often share one title. Use the window id from `rexshot`.
+  windows often share one title. Use the window id from `rexshot`;
+  `capture` refuses a title that matches more than one window.
 - **Telling windows apart by System Events position.** System Events
   reported the same position for two windows that the window server put 22
   points apart. Pick the front window, then check the result with `rexshot`.

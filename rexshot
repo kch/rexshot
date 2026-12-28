@@ -37,8 +37,17 @@ for w in l where (w["kCGWindowOwnerName"] as? String) == "Rex" {
 capture() {
 	local id=$1
 	if ! [[ $id =~ ^[0-9]+$ ]]; then
-		id=$(list | awk -F'\t' -v t="$1" 'index($2, t) {print $1; exit}')
-		[ -n "$id" ] || { echo "rexshot: no Rex window matching: $1" >&2; exit 1; }
+		local matches
+		matches=$(list | awk -F'\t' -v t="$1" 'index($2, t)')
+		[ -n "$matches" ] || { echo "rexshot: no Rex window matching: $1" >&2; exit 1; }
+		# A torn-off window and its main window often share a title; guessing
+		# between them captures the wrong one.
+		if [ "$(wc -l <<<"$matches")" -gt 1 ]; then
+			echo "rexshot: several Rex windows match \"$1\"; give an id:" >&2
+			echo "$matches" >&2
+			exit 1
+		fi
+		id=$(cut -f1 <<<"$matches")
 	fi
 	screencapture -x -o -l "$id" "$2"
 }
